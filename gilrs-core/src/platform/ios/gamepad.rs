@@ -450,14 +450,17 @@ impl Gilrs {
             })
         });
 
-        // Take the latest snapshot if available.
-        let snapshots: Vec<Snapshot> = match self.snapshot_buf.lock() {
-            Ok(mut g) => g.take().unwrap_or_default(),
-            Err(_) => Vec::new(),
+        // Take the latest snapshot if available, and note whether it is fresh.
+        let (snapshots, had_snapshot): (Vec<Snapshot>, bool) = match self.snapshot_buf.lock() {
+            Ok(mut g) => match g.take() {
+                Some(v) => (v, true),
+                None => (Vec::new(), false),
+            },
+            Err(_) => (Vec::new(), false),
         };
 
         // Presence detection and event generation (only when we have a fresh snapshot)
-        if !snapshots.is_empty() {
+        if had_snapshot {
             let present_addrs: Vec<usize> = snapshots.iter().map(|s| s.addr).collect();
 
             for (id, g) in self.gamepads.iter_mut().enumerate() {
